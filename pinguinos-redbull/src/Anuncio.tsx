@@ -141,6 +141,48 @@ const RigSide: React.FC<{box: Box; pose: SidePose}> = ({box, pose}) => {
 // Habla: pequeños golpes de cabeza en cada sílaba
 const talk = (f: number, from: number, to: number, speed = 2.3) => (f >= from && f < to ? Math.abs(Math.sin((f - from) / speed)) : 0);
 
+
+// ---------- Planos con fotos nuevas (v3) ----------
+type Layer = {src: string; box: Box; rot?: number; dx?: number; dy?: number; sx?: number; sy?: number; origin?: string};
+const PhotoShot: React.FC<{img: string; cam?: Cam; layers: Layer[]; parallax?: number; bgFilter?: string; children?: React.ReactNode}> = ({img, cam = {}, layers, parallax = 0.25, bgFilter, children}) => {
+  const frame = useCurrentFrame();
+  const W = 1920, H = 1072;
+  const {zoom = 1, fx = W / 2, fy = H / 2, shake = 0, rot = 0} = cam;
+  const sx = shake * (random(`psx${frame}`) - 0.5) * 2;
+  const sy = shake * (random(`psy${frame}`) - 0.5) * 2;
+  const lim = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+  const tx = lim((W / 2 - fx) * zoom, (zoom - 1) * W / 2 + 10);
+  const ty = lim((H / 2 - fy) * zoom, (zoom - 1) * H / 2 + 6);
+  const pz = 1 + (zoom - 1) * parallax;
+  return (
+    <AbsoluteFill style={{overflow: 'hidden', background: '#dfe8ee'}}>
+      <div style={{position: 'absolute', left: 0, top: 0, width: W, height: H, transformOrigin: '0 0', transform: `scale(${1080 / H})`}}>
+        <div style={{position: 'absolute', inset: 0, transformOrigin: '50% 50%', transform: `translate(${tx + sx}px, ${ty + sy}px) scale(${zoom}) rotate(${rot}deg)`}}>
+          <Img src={staticFile(img)} style={{position: 'absolute', left: -12, top: -8, width: W + 24, height: H + 16, filter: bgFilter ?? 'blur(1.5px)'}} />
+          <div style={{position: 'absolute', inset: 0, transformOrigin: `${fx}px ${fy}px`, transform: `scale(${pz})`}}>
+            {layers.map((l, i) => {
+              const [x0, y0, x1, y1] = l.box;
+              return (
+                <div key={i} style={{position: 'absolute', left: x0 + (l.dx ?? 0), top: y0 + (l.dy ?? 0), width: x1 - x0, height: y1 - y0, transformOrigin: l.origin ?? '50% 100%',
+                  transform: `rotate(${l.rot ?? 0}deg) scale(${l.sx ?? 1}, ${l.sy ?? 1})`}}>
+                  <Img src={staticFile(l.src)} style={{width: '100%', height: '100%'}} />
+                </div>
+              );
+            })}
+            {children}
+          </div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+const V3 = {
+  duo: [[341, 114, 1055, 1016], [1102, 159, 1602, 1011]] as Box[],
+  storm: [[106, 160, 897, 1053], [971, 173, 1710, 1072]] as Box[],
+  step: [[346, 44, 1358, 956]] as Box[],
+  top: [[416, 0, 919, 909], [1012, 0, 1517, 553]] as Box[],
+};
+
 // ---------- Efectos ----------
 const beat = (frame: number, period = 15) => {
   const t = frame % period;
@@ -498,25 +540,22 @@ const Calor: React.FC = () => {
   const wordAt = [36, 44, 52, 57];
   let punch = 0;
   for (const w of wordAt) punch += interpolate(f - w, [0, 2, 10], [0, 1, 0], clamp);
-  const zoom = interpolate(f, [0, 25, 30, 108], [1.05, 1.12, 1.45, 1.6], {...clamp, easing: ease}) + punch * 0.06 + beat(f) * 0.01;
+  const zoom = interpolate(f, [0, 25, 30, 108], [1.0, 1.06, 1.22, 1.3], {...clamp, easing: ease}) + punch * 0.05 + beat(f) * 0.01;
   const talkAmt = talk(f, 4, 26) * 0.6 + talk(f, 34, 62);
   const hot = interpolate(f, [0, 40], [0.2, 1], clamp);
   return (
     <AbsoluteFill>
-      <Panel bg="bg_p_front.jpg" cam={{zoom, fx: interpolate(f, [0, 30], [690, 560], clamp), fy: interpolate(f, [0, 30], [384, 250], clamp), shake: punch * 10}} bgFilter={`saturate(${1 + hot * 0.4}) sepia(${hot * 0.25})`}>
-        <RigFront who="p_front_R" pose={{head: Math.sin(f / 22) * 3, breathe: Math.sin(f / 14) * 0.006, flipL: 2 + Math.sin(f / 30), flipR: -2}} />
-        <RigFront who="p_front_L" pose={{
-          // aletas abiertas abanicándose (así se refrescan los pingüinos)
-          flipL: 22 + Math.sin(f * 0.9) * 10, flipR: -22 - Math.sin(f * 0.9 + 0.6) * 10,
-          head: f < 6 ? 0 : interpolate(f, [2, 10, 30], [0, -10, 0], clamp) + talkAmt * 6 + Math.sin(f / 9) * 2,
-          headDy: -talkAmt * 1.5,
-          breathe: Math.abs(Math.sin(f / 5)) * 0.018, body: Math.sin(f / 11) * 1.2,
-        }} filter={`sepia(${hot * 0.2}) saturate(${1 + hot * 0.3})`} />
-        <div style={{position: 'absolute', left: 372 + 40, top: 83 + 20}}><HeatLines x={0} y={0} w={210} /></div>
-        <Sweat x={500} y={95} start={6} n={7} />
-      </Panel>
+      <PhotoShot img="v3/duo_bg.jpg" cam={{zoom, fx: interpolate(f, [0, 30], [960, 760], clamp), fy: interpolate(f, [0, 30], [540, 420], clamp), shake: punch * 10}}
+        bgFilter={`blur(1.5px) saturate(${1 + hot * 0.3}) sepia(${hot * 0.2})`}
+        layers={[
+          {src: 'v3/duo_1.png', box: V3.duo[1], rot: Math.sin(f / 20) * 0.8 - interpolate(f, [60, 80], [0, 2.5], clamp), sy: 1 + Math.sin(f / 14) * 0.004},
+          {src: 'v3/duo_0.png', box: V3.duo[0], rot: Math.sin(f / 4.5) * 0.9 - talkAmt * 0.8, dy: -Math.abs(Math.sin(f / 4.5)) * 5, sy: 1 + Math.abs(Math.sin(f / 5)) * 0.014 + talkAmt * 0.01, sx: 1 - Math.abs(Math.sin(f / 5)) * 0.006},
+        ]}>
+        <Sweat x={735} y={170} start={6} n={8} />
+        <div style={{position: 'absolute', left: 560, top: 60}}><HeatLines x={0} y={0} w={300} /></div>
+      </PhotoShot>
       {/* tinte de calor */}
-      <AbsoluteFill style={{background: 'radial-gradient(ellipse at 30% 20%, rgba(255,140,40,0.35), rgba(255,80,40,0) 60%)', mixBlendMode: 'screen', opacity: hot}} />
+      <AbsoluteFill style={{background: 'radial-gradient(ellipse at 15% 10%, rgba(255,150,60,0.22), rgba(255,80,40,0) 45%)', mixBlendMode: 'screen', opacity: hot}} />
       <Snow n={40} speed={0.6} seed="calor" />
       <Tag text="CARLOS" start={6} x={140} y={170} color="#e2452e" />
       <Kinetic words={['¡Qué', 'calor', 'que', 'hace!']} start={0} times={wordAt} size={170} x={1180} y={560} maxW={1300} />
@@ -528,22 +567,18 @@ const Calor: React.FC = () => {
 
 const Amigo: React.FC = () => {
   const f = useCurrentFrame();
-  const zoom = interpolate(f, [0, 48], [1.9, 2.1]);
+  const zoom = interpolate(f, [0, 48], [1.12, 1.3]);
+  const nod = talk(f, 8, 22, 2);
   return (
     <AbsoluteFill>
-      <Panel bg="bg_p_front.jpg" cam={{zoom, fx: 830, fy: 230}} bgFilter="saturate(0.6) brightness(1.05)">
-        <RigFront who="p_front_L" pose={{flipL: 14 + Math.sin(f * 0.9) * 5, flipR: -8 - Math.sin(f * 0.9) * 3, breathe: Math.abs(Math.sin(f / 5)) * 0.015}} />
-        <RigFront who="p_front_R" pose={{
-          head: interpolate(f, [0, 8], [0, -9], {...clamp, easing: ease}) + talk(f, 8, 22, 2) * -5,
-          headDy: -talk(f, 8, 22, 2) * 1.2,
-          flipL: interpolate(f, [6, 12, 30, 40], [0, 18, 18, 4], {...clamp, easing: ease}),
-          flipR: interpolate(f, [6, 12, 30, 40], [0, -18, -18, -4], {...clamp, easing: ease}),
-          breathe: Math.sin(f / 14) * 0.006,
-        }} />
-      </Panel>
-      <AbsoluteFill style={{background: 'rgba(30,70,140,0.18)', mixBlendMode: 'multiply'}} />
+      <PhotoShot img="v3/storm_bg.jpg" cam={{zoom, fx: 1340, fy: 380}} parallax={0.5}
+        layers={[
+          {src: 'v3/storm_0.png', box: V3.storm[0], dx: interpolate(f, [0, 48], [0, -30]), rot: Math.sin(f / 3.5) * 1.2},
+          {src: 'v3/storm_1.png', box: V3.storm[1], origin: '60% 100%', rot: interpolate(f, [0, 10], [0, -2], {...clamp, easing: ease}) - nod * 1.2, sy: 1 + Math.sin(f / 12) * 0.004},
+        ]} />
+      <Snow n={140} speed={2.4} seed="storm" big={1.2} />
       <Kinetic words={['¿calor?']} start={8} size={190} x={520} y={540} maxW={800} />
-      <div style={{position: 'absolute', left: 1180, top: 760, fontFamily: INTER, fontWeight: 800, fontSize: 36, color: 'white', letterSpacing: 3, opacity: interpolate(f, [18, 24], [0, 1], clamp),
+      <div style={{position: 'absolute', left: 1180, top: 900, fontFamily: INTER, fontWeight: 800, fontSize: 36, color: 'white', letterSpacing: 3, opacity: interpolate(f, [18, 24], [0, 1], clamp),
         background: 'rgba(10,30,70,0.55)', padding: '10px 20px', borderRadius: 10}}>
         SENSACIÓN TÉRMICA: −45 °C
       </div>
@@ -552,8 +587,30 @@ const Amigo: React.FC = () => {
   );
 };
 
+
+const Pisada: React.FC<{f: number}> = ({f}) => {
+  // f: 0..20 ; el golpe es en f=11 (frame global 279)
+  const hit = 11;
+  const zoom = interpolate(f, [0, hit, hit + 3, 20], [1.1, 1.25, 1.6, 1.68], {...clamp, easing: ease});
+  const press = interpolate(f, [hit - 3, hit, hit + 4], [0, 1, 0.3], clamp);
+  return (
+    <AbsoluteFill>
+      <PhotoShot img="v3/step_bg.jpg" cam={{zoom, fx: 1450, fy: 900, shake: f >= hit ? interpolate(f, [hit, 20], [18, 2], clamp) : 0}} parallax={0.4}
+        layers={[{src: 'v3/step_0.png', box: V3.step[0], dy: -interpolate(f, [0, hit - 3], [14, 0], clamp) + press * 4, sy: 1 - press * 0.02, rot: interpolate(f, [0, hit], [-1.5, 0], clamp)}]} />
+      <SpeedLines opacity={interpolate(f, [hit, hit + 2, 20], [0, 0.9, 0.3], clamp)} />
+      {f >= hit && (
+        <div style={{position: 'absolute', left: 1080, top: 640, transform: `rotate(-8deg) scale(${spring({frame: f - hit, fps: FPS, config: {damping: 8}})})`,
+          fontFamily: ANTON, fontSize: 170, color: '#ffd23a', WebkitTextStroke: '6px #1b2a6b', textShadow: '0 12px 0 #1b2a6b'}}>
+          ¡CLANK!
+        </div>
+      )}
+    </AbsoluteFill>
+  );
+};
+
 const Camina: React.FC = () => {
   const f = useCurrentFrame();
+  if (f >= 40) return <Pisada f={f - 40} />;
   const step = f / 7;
   const dx = interpolate(f, [0, 60], [-260, 120], clamp);
   const waddle = Math.sin(step * Math.PI) * 5;
@@ -585,22 +642,16 @@ const Camina: React.FC = () => {
 
 const Pisa: React.FC = () => {
   const f = useCurrentFrame();
-  const zoom = interpolate(f, [0, 10, 48], [1.9, 1.55, 1.45], {...clamp, easing: ease});
-  const lookDown = interpolate(f, [4, 14], [0, 1], {...clamp, easing: ease});
+  const zoom = interpolate(f, [0, 10, 48], [1.5, 1.2, 1.32], {...clamp, easing: ease});
+  const look = interpolate(f, [4, 16], [0, 1], {...clamp, easing: ease});
+  const peck = f > 28 ? Math.max(0, Math.sin((f - 28) / 3)) : 0;
   return (
     <AbsoluteFill>
-      <Panel bg="bg_p_top.jpg" cam={{zoom, fx: 620, fy: 520}}>
-        {/* lata medio enterrada en la nieve */}
-        <div style={{position: 'absolute', left: 430, top: 560, width: 290, height: 110, transform: 'rotate(-14deg)'}}>
-          <div style={{position: 'absolute', left: 0, top: 0, width: 110, height: 290, transformOrigin: '0 0', transform: 'translate(0px, 110px) rotate(-90deg)'}}>
-            <Can w={110} sweep={interpolate(f, [10, 40], [-0.3, 1.3], clamp)} frost={0.7} />
-          </div>
-          <div style={{position: 'absolute', right: -30, top: -20, width: 120, height: 150, background: 'radial-gradient(ellipse at 70% 50%, rgba(246,249,252,1) 40%, rgba(246,249,252,0) 72%)'}} />
-          <div style={{position: 'absolute', left: -20, bottom: -26, width: 330, height: 50, background: 'radial-gradient(ellipse at center, rgba(246,249,252,0.95) 30%, rgba(246,249,252,0) 70%)'}} />
-        </div>
-        <Peng src="p_top_R.png" box={BOX.topR} shadow={false} rot={lookDown * -6} />
-        <Peng src="p_top_L.png" box={BOX.topL} shadow={false} rot={lookDown * 5} dx={30} dy={-20} />
-      </Panel>
+      <PhotoShot img="v3/top_bg.jpg" cam={{zoom, fx: 1000, fy: 820}} parallax={0.3}
+        layers={[
+          {src: 'v3/top_1.png', box: V3.top[1], origin: '50% 10%', rot: look * 3, dy: look * 6},
+          {src: 'v3/top_0.png', box: V3.top[0], origin: '50% 10%', rot: -look * 1.5 + peck * 1.2, dy: peck * 6},
+        ]} />
       <Kinetic words={['¿eh?', '¿y', 'esto?']} start={0} times={[9, 26, 33]} size={150} x={960} y={190} maxW={1200} />
     </AbsoluteFill>
   );

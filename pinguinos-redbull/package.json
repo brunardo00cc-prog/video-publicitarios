@@ -6,7 +6,7 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "audios": "node bajar-audios.mjs",
-    "render": "remotion render src/index.ts Anuncio out/pinguinos-redbull-v2.mp4 --props={\\\"withAudio\\\":true} --crf=18",
+    "render": "remotion render src/index.ts Anuncio out/pinguinos-redbull-v3.mp4 --props={\\\"withAudio\\\":true} --crf=18",
     "render:mudo": "remotion render src/index.ts Anuncio out/pinguinos-redbull-mudo.mp4 --crf=18"
   },
   "keywords": [],
